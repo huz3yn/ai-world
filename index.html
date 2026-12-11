@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sıfırdan — üç qəbilə</title>
+<meta name="claude:search" content="Pixel-art 2D sivilizasiya simulyasiyası: heç nə bilməyən üç qəbilə (güclülər, ağıllılar, sürətlilər) sınaq-səhv ilə alət, od, əkinçilik, çörək, kərpic ev və quyu kəşf edir, artır, kənd, qəsəbə, yeni məskənlər və şəhər salır, dövlətə qədər inkişaf edir. İzləyici yarış qrafiki və pillə cədvəli ilə müqayisə edir, tanrı kimi müdaxilə edə bilər. Dünya brauzerdə yadda qalır. Civilization sandbox, colony sim, zero-player game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Handjet:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #12101c; --panel: #211c2e; --panel2: #2b2540; --edge: #43395c; --text: #efe9dc; --muted: #a79fb8;
+  --amber: #f6d56a; --moss: #84c25c; --water: #62b6e2; --danger: #ee6a62; --visor: #6ff0ff; --warm: #f0a060; --god: #b79cff;
+  --pix: "Handjet", "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font-family: var(--body); font-size: 14px; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--visor); outline-offset: 2px; }
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
+#world.drag { cursor: grabbing; }
+
+.box { background: var(--panel); border: 2px solid var(--edge); box-shadow: 4px 4px 0 rgba(8, 6, 14, .75); }
+h1, h2, .pix { font-family: var(--pix); font-weight: 600; letter-spacing: .01em; }
+h2 { font-size: 20px; line-height: 1; margin: 0 0 8px; color: var(--amber); }
+
+/* top bar */
+#bar { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; gap: 10px; align-items: stretch; pointer-events: none; z-index: 5; }
+#bar > * { pointer-events: auto; }
+.title { padding: 6px 12px; display: flex; align-items: baseline; gap: 10px; }
+.title h1 { font-size: 28px; line-height: 1; margin: 0; color: var(--text); }
+.clock { font-family: var(--pix); font-size: 19px; color: var(--muted); white-space: nowrap; }
+.clock b { color: var(--amber); font-weight: 600; }
+.sky { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--amber); box-shadow: 0 0 0 2px rgba(246, 213, 106, .25); vertical-align: -1px; }
+.sky.night { background: #b9c4ee; box-shadow: 0 0 0 2px rgba(185, 196, 238, .2); }
+.spacer { flex: 1; }
+.ctrl { display: flex; align-items: center; gap: 4px; padding: 5px 6px; }
+.ctrl button, .ghost { font-family: var(--pix); font-size: 18px; line-height: 1; background: var(--panel2); border: 2px solid var(--edge); padding: 3px 9px; min-width: 34px; min-height: 30px; }
+.ctrl button:hover, .ghost:hover { border-color: var(--muted); }
+.ctrl button[aria-pressed="true"] { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.ctrl label { font-family: var(--pix); font-size: 18px; color: var(--muted); padding: 0 4px 0 6px; }
+.ctrl input { width: 84px; background: var(--ink); border: 2px solid var(--edge); padding: 3px 6px; min-height: 30px; font-family: var(--pix); font-size: 18px; }
+.sep { width: 2px; align-self: stretch; background: var(--edge); margin: 2px 4px; }
+
+/* side panels */
+#left, #right { position: fixed; top: 64px; bottom: 10px; display: flex; flex-direction: column; gap: 10px; z-index: 4; }
+#left { left: 10px; width: 272px; }
+#right { right: 10px; width: 336px; }
+.pad { padding: 12px; }
+.who { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.who canvas { width: 48px; height: 60px; image-rendering: pixelated; background: var(--panel2); border: 2px solid var(--edge); }
+.who .name { font-family: var(--pix); font-size: 24px; line-height: 1.05; font-weight: 600; color: var(--amber); }
+.who .sub { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.need { display: grid; grid-template-columns: 78px 1fr 30px; align-items: center; gap: 8px; margin: 5px 0; font-size: 13px; }
+.need .val { text-align: right; font-family: var(--pix); font-size: 17px; color: var(--muted); }
+.meter { height: 12px; background: var(--ink); border: 2px solid var(--edge); position: relative; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c); transition: width .25s linear; }
+.meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 8px, var(--panel) 8px 10px); }
+.need.low .val { color: var(--danger); }
+.need.low .meter { border-color: var(--danger); }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.slot { aspect-ratio: 1; background: var(--ink); border: 2px solid var(--edge); position: relative; }
+.slot img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); image-rendering: pixelated; }
+.slot b { position: absolute; right: 2px; bottom: 0; font-family: var(--pix); font-size: 16px; line-height: 1.1; font-weight: 600; text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink); }
+.worn { margin-top: 8px; color: var(--muted); font-size: 12.5px; min-height: 18px; }
+ol.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12.5px; }
+ol.ladder li { color: #6f6784; display: flex; gap: 6px; align-items: center; }
+ol.ladder li::before { content: ""; width: 8px; height: 8px; background: var(--edge); flex: none; }
+ol.ladder li.on { color: var(--text); }
+ol.ladder li.on::before { background: var(--moss); }
+ol.ladder li.now { color: var(--amber); }
+ol.ladder li.now::before { background: var(--amber); }
+.mapbox { flex: none; }
+.mapbox canvas { width: 100%; display: block; image-rendering: pixelated; background: var(--ink); border: 2px solid var(--edge); cursor: pointer; }
+.mapbox .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.mapbox h2 { margin: 0; }
+.mapbox .pct { color: var(--muted); font-family: var(--pix); font-size: 18px; }
+
+#right .book { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+#left { overflow-y: auto; scrollbar-width: none; padding: 0 6px 6px 0; width: 278px; }
+.tabs { display: flex; border-bottom: 2px solid var(--edge); }
+.tabs button { flex: 1; background: none; border: 0; border-right: 2px solid var(--edge); padding: 8px 2px; font-family: var(--pix); font-size: 18px; line-height: 1; font-weight: 600; color: var(--muted); }
+.tabs button:last-child { border-right: 0; }
+.tabs button[aria-selected="true"] { color: var(--ink); background: var(--amber); }
+.tabs button[data-tab="god"] { color: var(--god); }
+.tabs button[data-tab="god"][aria-selected="true"] { color: var(--ink); background: var(--god); }
+.pane { overflow-y: auto; padding: 10px 12px; flex: 1; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.pane[hidden] { display: none; }
+.entry { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(67, 57, 92, .6); line-height: 1.38; }
+.entry time { font-family: var(--pix); color: #8a80a2; font-size: 16px; }
+.entry.invent p, .entry.build p { color: var(--amber); font-weight: 600; }
+.entry.discover p { color: var(--text); }
+.entry.warn p { color: var(--warm); }
+.entry.death p { color: var(--danger); font-weight: 600; }
+.entry.birth p { color: var(--visor); }
+.entry.see p { color: var(--muted); }
+.entry.god p { color: var(--god); font-weight: 600; }
+.entry.god time { color: var(--god); }
+.entry p { margin: 0; }
+.hint { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 0 10px; }
+.fact { display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(67, 57, 92, .6); }
+.fact img { width: 28px; height: 28px; image-rendering: pixelated; background: var(--ink); border: 2px solid var(--edge); }
+.fact .n { font-weight: 600; }
+.fact .d { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.fact .bad { color: var(--danger); } .fact .good { color: var(--moss); } .fact .tool { color: var(--water); }
+.recipe { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid rgba(67, 57, 92, .6); font-size: 13px; }
+.recipe img { width: 26px; height: 26px; image-rendering: pixelated; background: var(--ink); border: 2px solid var(--edge); flex: none; }
+.recipe .op { color: var(--muted); font-family: var(--pix); font-size: 18px; }
+.recipe .out { color: var(--amber); font-weight: 600; margin-left: 2px; }
+.sub2 { font-family: var(--pix); font-weight: 600; color: var(--amber); font-size: 19px; margin: 14px 0 4px; }
+.sub2:first-child { margin-top: 0; }
+
+/* the observer's hand */
+.powers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 4px; }
+.power { background: var(--ink); border: 2px solid var(--edge); padding: 5px 2px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; line-height: 1.15; text-align: center; min-height: 64px; }
+.power img { width: 28px; height: 28px; image-rendering: pixelated; flex: none; }
+.power:hover { border-color: var(--muted); }
+.power.gift { box-shadow: inset 0 -3px 0 rgba(132, 194, 92, .55); }
+.power.curse { box-shadow: inset 0 -3px 0 rgba(238, 106, 98, .6); }
+.power[aria-pressed="true"] { border-color: var(--god); background: #2f2750; }
+.power:active { transform: translateY(1px); }
+#godhint { position: fixed; top: 64px; left: 300px; right: 364px; display: none; justify-content: center; pointer-events: none; z-index: 3; }
+#godhint.on { display: flex; }
+#godhint span { background: var(--god); color: var(--ink); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(8, 6, 14, .75); padding: 4px 12px 5px; font-family: var(--pix); font-size: 19px; font-weight: 600; line-height: 1.1; text-align: center; }
+#world.aim { cursor: crosshair; }
+
+/* the creature's inner voice — the one loud element */
+#voice { position: fixed; left: 300px; right: 364px; bottom: 22px; display: flex; justify-content: center; pointer-events: none; z-index: 3; }
+#voice p { margin: 0; max-width: 46ch; text-align: center; font-family: var(--pix); font-size: clamp(21px, 2vw, 28px); font-weight: 600; line-height: 1.1; color: var(--ink); background: var(--visor);
+  padding: 8px 16px 9px; border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(8, 6, 14, .75); position: relative; }
+#voice p::before { content: ""; position: absolute; left: 50%; top: -10px; width: 8px; height: 8px; margin-left: -4px; background: var(--visor); border: 2px solid var(--ink); }
+#voice.dead p, #voice.dead p::before { background: var(--danger); }
+#voice p { border-left: 8px solid var(--tc, var(--ink)); }
+
+/* tribes */
+#tribes { display: grid; gap: 6px; }
+.tribe { display: grid; gap: 4px; text-align: left; background: var(--ink); border: 2px solid var(--edge); padding: 7px 9px 8px; width: 100%; }
+.tribe:hover { border-color: var(--muted); }
+.tribe.cur { border-color: var(--tc); }
+.tribe .th { display: flex; align-items: center; gap: 7px; }
+.tribe .th i { width: 10px; height: 10px; background: var(--tc); flex: none; }
+.tribe .th b { font-family: var(--pix); font-size: 20px; line-height: 1; font-weight: 600; color: var(--tc); flex: 1; }
+.tribe .sc { font-family: var(--pix); font-size: 20px; line-height: 1; color: var(--text); }
+.tribe .tr { color: var(--text); font-size: 12.5px; }
+.tribe .bar { height: 6px; background: var(--panel2); position: relative; }
+.tribe .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tc); }
+.tribe .lad { display: flex; gap: 3px; }
+.tribe .lad i { flex: 1; height: 6px; background: var(--edge); }
+.tribe .lad i.on { background: var(--moss); }
+.tribe .nums { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.tribe .bad { color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.chips button { font-family: var(--pix); font-size: 16px; line-height: 1; padding: 4px 8px; background: var(--ink); border: 2px solid var(--edge); display: inline-flex; align-items: center; gap: 5px; min-height: 28px; }
+.chips button i { width: 8px; height: 8px; background: var(--tc); }
+.chips button[aria-pressed="true"] { border-color: var(--tc, var(--amber)); color: var(--tc, var(--amber)); }
+.entry .tag { display: inline-block; width: 8px; height: 8px; background: var(--tc); margin-right: 6px; vertical-align: 1px; }
+#racechart { width: 100%; height: 170px; display: block; background: var(--ink); border: 2px solid var(--edge); margin-bottom: 10px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 10px; }
+.tbl th { font-family: var(--pix); font-size: 16px; font-weight: 600; text-align: right; padding: 3px 4px; border-bottom: 2px solid var(--edge); }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl td { padding: 3px 4px; border-bottom: 1px solid rgba(67, 57, 92, .6); }
+.tbl td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tbl td.first { color: var(--amber); font-weight: 600; }
+#saved { font-family: var(--pix); font-size: 16px; color: var(--muted); padding: 0 6px; white-space: nowrap; }
+#newworld.arm { background: var(--danger); border-color: var(--danger); color: var(--ink); }
+#tip { position: fixed; z-index: 6; pointer-events: none; padding: 4px 8px; font-size: 12.5px; display: none; white-space: nowrap; }
+.mob { display: none; }
+
+@media (max-width: 980px) {
+  #left, #right { top: 108px; left: 10px; right: 10px; width: auto; display: none; }
+  body.show-left #left, body.show-right #right { display: flex; }
+  #bar { flex-wrap: wrap; gap: 6px; }
+  .ctrl { flex-wrap: wrap; }
+  .spacer, .sep { display: none; }
+  .mob { display: inline-block; }
+  #voice { left: 10px; right: 10px; }
+  #godhint { left: 10px; right: 10px; top: auto; bottom: 84px; }
+  .title h1 { font-size: 22px; }
+  .seedctl { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Pixel dünya: üç qəbilənin yaşadığı xəritə"></canvas>
+
+<div id="bar">
+  <div class="box title"><h1>Sıfırdan</h1><span class="clock"><span class="sky" id="sky"></span><b id="day">Gün 1</b> <span id="hour">06:00</span></span></div>
+  <div class="spacer"></div>
+  <div class="box ctrl" role="group" aria-label="Zaman sürəti">
+    <button data-speed="0" aria-pressed="false" title="Dayandır (boşluq)">❚❚</button>
+    <button data-speed="1" aria-pressed="true">1×</button>
+    <button data-speed="4" aria-pressed="false">4×</button>
+    <button data-speed="16" aria-pressed="false">16×</button>
+    <button data-speed="64" aria-pressed="false">64×</button>
+    <span class="sep"></span>
+    <button id="follow" aria-pressed="true" title="Kameranı seçilmiş insana bağla (F)">İzlə</button>
+    <button id="fog" aria-pressed="true" title="Heç bir qəbilənin görmədiyi yerləri qaralt">Duman</button>
+    <button id="zout" title="Uzaqlaşdır">−</button><button id="zin" title="Yaxınlaşdır">+</button>
+    <button class="mob" id="tl" aria-pressed="false">Qəbilələr</button><button class="mob" id="tr" aria-pressed="false">Gündəlik və Tanrı</button>
+  </div>
+  <div class="box ctrl seedctl">
+    <label for="seed">Dünya №</label><input id="seed" inputmode="numeric" maxlength="9">
+    <button id="newworld">Yeni dünya</button><span id="saved" aria-live="polite"></span>
+  </div>
+</div>
+
+<aside id="left">
+  <section class="box pad">
+    <h2>Qəbilələr</h2>
+    <div id="tribes"></div>
+  </section>
+  <section class="box pad">
+    <div class="who">
+      <canvas id="portrait" width="12" height="15"></canvas>
+      <div><div class="name" id="pname">…</div><div class="sub" id="pinfo"></div></div>
+    </div>
+    <div id="needs"></div>
+    <div class="sub2">Əlindəkilər</div>
+    <div class="slots" id="slots"></div>
+    <div class="worn" id="worn"></div>
+  </section>
+</aside>
+
+<aside id="right">
+  <div class="box book">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="journal">Gündəlik</button>
+      <button role="tab" aria-selected="false" data-tab="race">Yarış</button>
+      <button role="tab" aria-selected="false" data-tab="know">Bilik</button>
+      <button role="tab" aria-selected="false" data-tab="recipes">İxtiralar</button>
+      <button role="tab" aria-selected="false" data-tab="god">Tanrı</button>
+    </div>
+    <div class="pane" id="p-journal" role="tabpanel"><div class="chips" id="jchips"></div><div id="journal"></div></div>
+    <div class="pane" id="p-race" role="tabpanel" hidden><canvas id="racechart" aria-label="Qəbilələrin xalı günlərə görə"></canvas><div id="racetbl"></div></div>
+    <div class="pane" id="p-know" role="tabpanel" hidden><div class="chips" id="kchips"></div><div id="know"></div></div>
+    <div class="pane" id="p-recipes" role="tabpanel" hidden><div class="chips" id="rchips"></div><div id="recipes"></div></div>
+    <div class="pane" id="p-god" role="tabpanel" hidden><div id="god"></div></div>
+  </div>
+  <section class="box pad mapbox">
+    <div class="row"><h2>Kəşf edilmiş dünya</h2><span class="pct" id="pct">0%</span></div>
+    <canvas id="mini"></canvas>
+  </section>
+</aside>
+
+<div id="voice" aria-live="off"><p id="thought">Gözlərini açır…</p></div>
+<div id="godhint" aria-live="polite"><span id="godtext"></span></div>
+<div id="tip" class="box"></div>
+
+<script src="js/world.js?v=5"></script>
+<script src="js/agent.js?v=5"></script>
+<script src="js/sim.js?v=5"></script>
+<script src="js/save.js?v=5"></script>
+<script src="js/render.js?v=5"></script>
+<script src="js/ui.js?v=5"></script>
+<script src="js/main.js?v=5"></script>
+</body>
+</html>
